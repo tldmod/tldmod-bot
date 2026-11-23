@@ -346,8 +346,9 @@ class TldRssMastodonAndTwitterPoster(discord.ext.commands.Cog):
           # swy: if this RSS entry is more recent than the last one we published, publish it.
           #      mark it as the new baseline for that specific RSS feed in this session, so we don't post it twice
           if entry.updated_parsed > self.rss_feeds_last_published_update[rss_feed_url]:
+            entry_short_link = '/commit/' in entry.link and entry.link[:-40+7] or entry.link # swy: turn longer 40-digit 'https://github.com/tldmod/tldmod/commit/9a91247c88d844a8037403c60bb2772775d7ca5a' git commit spam into 7-digit 'https://github.com/tldmod/tldmod/commit/9a91247' links that work just fine, where possible :)
             mastodon_send_toot(
-              f'''{entry.title} {entry.link}''', False # swy: don't show previews where possible (Twitter)
+              f'''{entry.title} {entry_short_link}''', False # swy: don't show previews where possible (Twitter)
             )
             print(f"[i] new RSS entry published: {entry.title} {entry.link} {entry.updated_parsed} {self.rss_feeds_last_published_update[rss_feed_url]}")
             self.rss_feeds_last_published_update[rss_feed_url] = entry.updated_parsed
@@ -539,3 +540,4 @@ except Exception as e:
   print('  [!] loop error. Ignoring:', e)
   traceback.print_exc()
   pass
+
