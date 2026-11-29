@@ -173,7 +173,7 @@ class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
       cur_index = (self.msg_history_max_elems + self.msg_history_cur_index-i) % self.msg_history_max_elems # swy: traverse the ring buffer from newest to oldest
       print(i, cur_index)
 
-      if not self.msg_history[cur_index]: # swy: nothing to compare against in this entry, a hole or uninitialized, skip
+      if not cur_index in self.msg_history: # swy: nothing to compare against in this entry, a hole or uninitialized, skip
         continue
 
       if self.msg_history[cur_index].author != message.author: # swy: make sure we only compare against other recent messages from the same user
@@ -200,7 +200,7 @@ class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
 
       # swy: delete the cached messages from the author we just banned, so that they don't count anymore, turn them into holes
       for i in range(self.msg_history_max_elems):
-        if self.msg_history[i] and self.msg_history[i].author == message.author:
+        if i in self.msg_history and self.msg_history[i].author == message.author:
            del self.msg_history[i]
 
 
