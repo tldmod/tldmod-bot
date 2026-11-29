@@ -146,6 +146,64 @@ def mastodon_send_toot(text, show_preview=True):
         print('  [!] exception while sending toot. Ignoring:', e)
         pass
 
+class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
+  def __init__(self, bot: discord.ext.commands.Bot, log_to_channel):
+    self.bot = bot
+    self.log_to_channel = log_to_channel
+    self.msg_history = {}
+    self.msg_history_max_elems = 20
+    self.msg_history_cur_index = 0
+    print('[i] MrBeast crypto scam detector plug-in ready')
+
+  @discord.ext.commands.Cog.listener()
+  async def on_ready(self):
+    self.guild_to_use = self.bot.get_guild(470890531061366784) # test
+
+  @discord.ext.commands.Cog.listener()
+  async def on_message(self, message):
+    # swy: only on our test server, for now
+    if (message.guild != self.guild_to_use):
+      return
+
+    spam_msg_count = 0
+
+    # swy: loop over the list of cached messages and if they exist, compare them against the current message;
+    #      if they are from the same author, in different channels, sent seconds apart, they are a spammer
+    for i in range(self.msg_history_max_elems):
+      cur_index = (self.msg_history_max_elems + self.msg_history_cur_index-i) % self.msg_history_max_elems # swy: traverse the ring buffer from newest to oldest
+      print(i, cur_index)
+
+      if not self.msg_history[cur_index]: # swy: nothing to compare against in this entry, a hole or uninitialized, skip
+        continue
+
+      if self.msg_history[cur_index].author != message.author: # swy: make sure we only compare against other recent messages from the same user
+        continue
+
+      now  =                     message.created_at
+      then = self.msg_history[cur_index].created_at
+
+      if (now - then) <= datetime.timedelta(seconds=5): # swy: if they're closer than 5 seconds apart
+        if (self.msg_history[cur_index].channel != message.channel): # swy: if they're different channels
+          spam_msg_count += 1
+
+    # swy: append our current message to the recent messages cache to inspect it whenever any future message appears,
+    #      as the list is fixed this replaces the oldest message in the circular buffer
+    self.msg_history[self.msg_history_cur_index] = message
+    self.msg_history_cur_index += 1
+    self.msg_history_cur_index %= self.msg_history_max_elems # swy: increment and move into the next element of the circular buffer
+
+    # swy: three messages in less than 5 seconds across different channels? spam bot, boom, gone! :)
+    if spam_msg_count >= 3 -1: # swy: the current message they compare against doesn't count
+      await message.guild.ban(message.author, reason="bot: spammed multiple channels super fast", delete_message_seconds=60*3)
+      await client.log_to_channel(message.author, f" has spammed multiple channels super fast. Kicking out by banning and unbanning, maybe hacked. Wrote: {message.content}")
+      await message.guild.unban(message.author) # swy: unban it to essentially do a kick, letting the hacked user rejoin but auto-deleting all those messages first via ban, a shame kicks can't delete messages
+
+      # swy: delete the cached messages from the author we just banned, so that they don't count anymore, turn them into holes
+      for i in range(self.msg_history_max_elems):
+        if self.msg_history[i] and self.msg_history[i].author == message.author:
+           del self.msg_history[i]
+
+
 import random
 
 # swy: the final question will have three good and three bad answers, so have some extras of each to mix them up
@@ -375,6 +433,8 @@ class TldDiscordClient(discord.ext.commands.Bot):
     await self.add_cog(TldDiscordValidator(self, self.log_to_channel))
     # swy: enable the RSS update microblogging poster
     await self.add_cog(TldRssMastodonAndTwitterPoster(self))
+    # swy: enable hacked user crypto spam plug-in
+    await self.add_cog(TldCryptoScamSpamDetector(self, self.log_to_channel))
 
     def handle_exit(*args):
       raise KeyboardInterrupt
@@ -405,6 +465,7 @@ class TldDiscordClient(discord.ext.commands.Bot):
   async def connect(self, *, reconnect: bool = True) -> None:
     print("connect")
     return await super().connect(reconnect=reconnect)
+
   async def on_message(self, message):
     channel_buil = self.get_channel(492923251329204224) # TLD discord -- #nightly-builds
     
