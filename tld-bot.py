@@ -165,13 +165,15 @@ class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
     if (message.guild != self.guild_to_use):
       return
 
+    if message.type != discord.MessageType.default: # swy: we only want to scan for regular non-system messages
+      return
+
     spam_msg_count = 0
 
     # swy: loop over the list of cached messages and if they exist, compare them against the current message;
     #      if they are from the same author, in different channels, sent seconds apart, they are a spammer
     for i in range(self.msg_history_max_elems):
       cur_index = (self.msg_history_max_elems + self.msg_history_cur_index-i) % self.msg_history_max_elems # swy: traverse the ring buffer from newest to oldest
-      print(i, cur_index)
 
       if not cur_index in self.msg_history: # swy: nothing to compare against in this entry, a hole or uninitialized, skip
         continue
@@ -194,8 +196,8 @@ class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
 
     # swy: three messages in less than 5 seconds across different channels? spam bot, boom, gone! :)
     if spam_msg_count >= 3 -1: # swy: the current message they compare against doesn't count
+      await client.log_to_channel(message.author, f" has spammed multiple channels super fast. Kicking out by banning and unbanning, maybe hacked. Wrote:\n>{message.content} {' '.join(att.url  for att in message.attachments)}")
       await message.guild.ban(message.author, reason="bot: spammed multiple channels super fast", delete_message_seconds=60*3)
-      await client.log_to_channel(message.author, f" has spammed multiple channels super fast. Kicking out by banning and unbanning, maybe hacked. Wrote: {message.content}")
       await message.guild.unban(message.author) # swy: unban it to essentially do a kick, letting the hacked user rejoin but auto-deleting all those messages first via ban, a shame kicks can't delete messages
 
       # swy: delete the cached messages from the author we just banned, so that they don't count anymore, turn them into holes
@@ -429,12 +431,13 @@ class TldDiscordClient(discord.ext.commands.Bot):
     # swy: create the background task and run it in the background
     self.bg_task = self.loop.create_task(self.workshop_background_task())
 
+    # swy: enable hacked user MrBeast crypto spam auto-ban plug-in
+    await self.add_cog(TldCryptoScamSpamDetector(self, self.log_to_channel))
     # swy: enable the member verification plug-in
     await self.add_cog(TldDiscordValidator(self, self.log_to_channel))
     # swy: enable the RSS update microblogging poster
     await self.add_cog(TldRssMastodonAndTwitterPoster(self))
-    # swy: enable hacked user crypto spam plug-in
-    await self.add_cog(TldCryptoScamSpamDetector(self, self.log_to_channel))
+
 
     def handle_exit(*args):
       raise KeyboardInterrupt
@@ -586,6 +589,7 @@ class TldDiscordClient(discord.ext.commands.Bot):
 
 intents = discord.Intents.default()
 intents.members = True # swy: we need this to be able to see the joins and changes
+intents.message_content = True # swy: we need this to be able to log what the banned user's spam message said
 
 # swy: launch our bot thingie, allow for Ctrl + C
 client = TldDiscordClient(intents=intents, command_prefix=None)
