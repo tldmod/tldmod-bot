@@ -151,13 +151,13 @@ class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
     self.bot = bot
     self.log_to_channel = log_to_channel
     self.msg_history = {}
-    self.msg_history_max_elems = 20
+    self.msg_history_max_elems = 50
     self.msg_history_cur_index = 0
     print('[i] MrBeast crypto scam detector plug-in ready')
 
   @discord.ext.commands.Cog.listener()
   async def on_message(self, message):
-    if message.type != discord.MessageType.default: # swy: we only want to scan for regular non-system messages
+    if type(message.channel) != discord.channel.TextChannel or message.type != discord.MessageType.default: # swy: we only want to scan for regular non-system messages, no DMs (discord.DMChannel) or threads or voice stuff
       return
     
     if len(message.author.roles) > 2 or message.author.bot or message.author.system: # swy: ignore bot integrations and admin users (with more roles than just 'OK member' and @everyone)
@@ -191,8 +191,8 @@ class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
 
     # swy: three messages in less than 5 seconds across different channels? spam bot, boom, gone! :)
     if spam_msg_count >= 3 -1: # swy: the current message they compare against doesn't count
-      await client.log_to_channel(message.author, f" has spammed multiple channels super fast. Kicking out by banning and unbanning, maybe hacked. Wrote:\n>{message.content} {' '.join(att.url  for att in message.attachments)}")
-      await message.guild.ban(message.author, reason="bot: spammed multiple channels super fast", delete_message_seconds=60*3) # swy: delete the last 3 minutes worth of messages, just in case
+      await self.log_to_channel(message.author, f" has spammed multiple channels super fast. Kicking out by banning and unbanning, maybe hacked. Wrote:\n>{message.content} {' '.join(att.url  for att in message.attachments)}")
+      await message.guild.ban  (message.author, reason="bot: spammed multiple channels super fast", delete_message_seconds=60*3) # swy: delete the last 3 minutes worth of messages, just in case
       await message.guild.unban(message.author) # swy: unban it to essentially do a kick, letting the hacked user rejoin but auto-deleting all those messages first via ban, a shame kicks can't delete messages
 
       # swy: delete the cached messages from the author we just banned, so that they don't count anymore, turn them into holes
@@ -233,7 +233,7 @@ class TldDiscordValidator(discord.ext.commands.Cog):
 
         @discord.ui.button(label="Verify my account", style=discord.ButtonStyle.blurple, custom_id='tld:verify')
         async def blurple_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-          await client.log_to_channel(interaction.user, f" has clicked on the verify button.")
+          await self.log_to_channel(interaction.user, f" has clicked on the verify button.")
 
           # swy: select one question from the lot
           rand_quest = random.choice(questions)
@@ -264,7 +264,7 @@ class TldDiscordValidator(discord.ext.commands.Cog):
                 if len(set(select.values).intersection(rand_answers_good)) != len(rand_answers_good):
                   self.is_finished=True
                   await interaction.response.send_message(f"Darn, try again!", ephemeral=True)
-                  await client.log_to_channel(interaction.user, f"has **failed** validation by responding {select.values}.")
+                  await self.log_to_channel(interaction.user, f"has **failed** validation by responding {select.values}.")
                   return
 
                 await interaction.response.send_message(f"Awesome! I like {select.values[0]} too!\nNow you are in. Head over to {interaction.guild.rules_channel.mention}.", ephemeral=True)
@@ -277,7 +277,7 @@ class TldDiscordValidator(discord.ext.commands.Cog):
                   await interaction.user.remove_roles(unverified_role)
                   await interaction.user.add_roles(memberpass_role)
 
-                await client.log_to_channel(interaction.user, f"has **passed** validation by responding {rand_answers_good}.")
+                await self.log_to_channel(interaction.user, f"has **passed** validation by responding {rand_answers_good}.")
 
                 # swy: add a distinctive «badge» in the join log message to distinguish it from the people that get kicked out
                 async for message in interaction.guild.system_channel.history(limit=30):
@@ -298,7 +298,7 @@ class TldDiscordValidator(discord.ext.commands.Cog):
   @discord.ext.commands.Cog.listener()
   async def on_member_join(self, member : discord.Member):
     print('User joined: ', pprint(member), time.strftime("%Y-%m-%d %H:%M"))
-    await client.log_to_channel(member, f" has **joined**. Account created at {member.created_at}. Quarantining and adding *Unverified* role.")
+    await self.log_to_channel(member, f" has **joined**. Account created at {member.created_at}. Quarantining and adding *Unverified* role.")
 
     unverified_role = discord.utils.get(member.guild.roles, name="Unverified")
 
@@ -320,7 +320,7 @@ class TldDiscordValidator(discord.ext.commands.Cog):
       then = member.joined_at; now = datetime.datetime.now(datetime.timezone.utc)
 
       if (now - then) > datetime.timedelta(minutes=10):
-        await client.log_to_channel(member, f"is getting **kicked** for being on quarantine for too long.")
+        await self.log_to_channel(member, f"is getting **kicked** for being on quarantine for too long.")
         await member.kick(reason='bot: waited too long before passing the test')
 
   @kick_stuck_members.before_loop
