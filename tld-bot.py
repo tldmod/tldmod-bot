@@ -163,25 +163,24 @@ class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
     if len(message.author.roles) > 2 or message.author.bot or message.author.system: # swy: ignore bot integrations and admin users (with more roles than just 'OK member' and @everyone)
       return
 
-    spam_msg_count = 0; spam_msg_channel_set = set([message.channel]) # swy: slowly grow this to compare against all the previous unique channels instead of only comparing the current message channel against all the others, those others could be the same channel
+    # swy: slowly grow this to compare against all the previous unique channels instead of only comparing the current message channel
+    #      against all the others, those others could all be the same channel different from message.channel and it would trigger
+    spam_msg_count = 0; spam_msg_channel_set = set([message.channel])
 
     # swy: loop over the list of cached messages and if they exist, compare them against the current message;
     #      if they are from the same author, in different channels, sent seconds apart, they are a spammer
     for i in range(self.msg_history_max_elems):
       cur_index = (self.msg_history_max_elems + self.msg_history_cur_index - i) % self.msg_history_max_elems # swy: traverse the ring buffer from newest to oldest
 
-      if not cur_index in self.msg_history: # swy: nothing to compare against in this entry, a hole or uninitialized, skip
-        continue
-
-      if self.msg_history[cur_index].author != message.author: # swy: make sure we only compare against other recent messages from the same user
-        continue
-
-      now  =                     message.created_at
-      then = self.msg_history[cur_index].created_at
-
-      if (now - then) <= datetime.timedelta(seconds=5): # swy: if they're closer than 5 seconds apart
-        if (self.msg_history[cur_index].channel not in spam_msg_channel_set): # swy: if they're different channels, if we used the bot in multiple servers we'd have X msg_history things :-)
-          spam_msg_count += 1; spam_msg_channel_set.add(self.msg_history[cur_index].channel)
+      if cur_index in self.msg_history: # swy: if there's nothing to compare against in this entry, a hole or uninitialized, skip
+         cur_msg = self.msg_history[cur_index]
+         if cur_msg.author == message.author: # swy: make sure we only compare against other recent messages from the same user
+           now  = message.created_at
+           then = cur_msg.created_at
+ 
+           if (now - then) <= datetime.timedelta(seconds=5): # swy: if they're closer than 5 seconds apart
+             if (cur_msg.channel not in spam_msg_channel_set): # swy: if they're different channels, if we used the bot in multiple servers we'd have X msg_history things :-)
+               spam_msg_count += 1; spam_msg_channel_set.add(cur_msg.channel) # swy: set can only hold unique channels, dupes don't get added
 
     # swy: append our current message to the recent messages cache to inspect it whenever any future message appears,
     #      as the list is fixed this replaces the oldest message in the circular buffer
