@@ -232,7 +232,7 @@ class TldDiscordValidator(discord.ext.commands.Cog):
 
         @discord.ui.button(label="Verify my account", style=discord.ButtonStyle.blurple, custom_id='tld:verify')
         async def blurple_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-          await self.log_to_channel(interaction.user, f" has clicked on the verify button.")
+          await client.log_to_channel(interaction.user, f" has clicked on the verify button.")
 
           # swy: select one question from the lot
           rand_quest = random.choice(questions)
@@ -263,7 +263,7 @@ class TldDiscordValidator(discord.ext.commands.Cog):
                 if len(set(select.values).intersection(rand_answers_good)) != len(rand_answers_good):
                   self.is_finished=True
                   await interaction.response.send_message(f"Darn, try again!", ephemeral=True)
-                  await self.log_to_channel(interaction.user, f"has **failed** validation by responding {select.values}.")
+                  await client.log_to_channel(interaction.user, f"has **failed** validation by responding {select.values}.")
                   return
 
                 await interaction.response.send_message(f"Awesome! I like {select.values[0]} too!\nNow you are in. Head over to {interaction.guild.rules_channel.mention}.", ephemeral=True)
@@ -276,7 +276,7 @@ class TldDiscordValidator(discord.ext.commands.Cog):
                   await interaction.user.remove_roles(unverified_role)
                   await interaction.user.add_roles(memberpass_role)
 
-                await self.log_to_channel(interaction.user, f"has **passed** validation by responding {rand_answers_good}.")
+                await client.log_to_channel(interaction.user, f"has **passed** validation by responding {rand_answers_good}.")
 
                 # swy: add a distinctive «badge» in the join log message to distinguish it from the people that get kicked out
                 async for message in interaction.guild.system_channel.history(limit=30):
