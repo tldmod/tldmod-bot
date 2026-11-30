@@ -156,15 +156,7 @@ class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
     print('[i] MrBeast crypto scam detector plug-in ready')
 
   @discord.ext.commands.Cog.listener()
-  async def on_ready(self):
-    self.guild_to_use = self.bot.get_guild(470890531061366784) # test
-
-  @discord.ext.commands.Cog.listener()
   async def on_message(self, message):
-    # swy: only on our test server, for now
-    if (message.guild != self.guild_to_use):
-      return
-
     if message.type != discord.MessageType.default: # swy: we only want to scan for regular non-system messages
       return
     
@@ -200,7 +192,7 @@ class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
     # swy: three messages in less than 5 seconds across different channels? spam bot, boom, gone! :)
     if spam_msg_count >= 3 -1: # swy: the current message they compare against doesn't count
       await client.log_to_channel(message.author, f" has spammed multiple channels super fast. Kicking out by banning and unbanning, maybe hacked. Wrote:\n>{message.content} {' '.join(att.url  for att in message.attachments)}")
-      await message.guild.ban(message.author, reason="bot: spammed multiple channels super fast", delete_message_seconds=60*3)
+      await message.guild.ban(message.author, reason="bot: spammed multiple channels super fast", delete_message_seconds=60*3) # swy: delete the last 3 minutes worth of messages, just in case
       await message.guild.unban(message.author) # swy: unban it to essentially do a kick, letting the hacked user rejoin but auto-deleting all those messages first via ban, a shame kicks can't delete messages
 
       # swy: delete the cached messages from the author we just banned, so that they don't count anymore, turn them into holes
