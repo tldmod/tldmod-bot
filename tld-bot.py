@@ -167,6 +167,9 @@ class TldCryptoScamSpamDetector(discord.ext.commands.Cog):
 
     if message.type != discord.MessageType.default: # swy: we only want to scan for regular non-system messages
       return
+    
+    if len(message.author.roles) > 2 or message.author.bot or message.author.system: # swy: ignore bot integrations and admin users (with more roles than just 'OK member' and @everyone)
+      return
 
     spam_msg_count = 0
 
